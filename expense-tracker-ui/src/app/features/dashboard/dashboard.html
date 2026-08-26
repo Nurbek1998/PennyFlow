@@ -1,0 +1,266 @@
+<div class="dashboard">
+  <!-- Header -->
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">Dashboard</h1>
+      <p class="page-subtitle">Your financial overview at a glance</p>
+    </div>
+    <a routerLink="/expenses" class="btn-primary">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+      </svg>
+      Add Transaction
+    </a>
+  </div>
+
+  <!-- Loading State -->
+  @if (loading()) {
+    <div class="loading-grid">
+      <div class="skeleton-card"></div>
+      <div class="skeleton-card"></div>
+      <div class="skeleton-card"></div>
+    </div>
+    <div class="skeleton-panel"></div>
+  }
+
+  @if (!loading() && summary()) {
+    <!-- Summary Cards -->
+    <div class="summary-cards">
+      <div class="card card--income">
+        <div class="card-header">
+          <span class="card-label">Total Income</span>
+          <div class="card-icon">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/>
+            </svg>
+          </div>
+        </div>
+        <span class="card-value">{{ formatCurrency(summary()!.totalIncome) }}</span>
+      </div>
+
+      <div class="card card--expense">
+        <div class="card-header">
+          <span class="card-label">Total Expenses</span>
+          <div class="card-icon">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="7" y1="7" x2="17" y2="17"/><polyline points="17 7 17 17 7 17"/>
+            </svg>
+          </div>
+        </div>
+        <span class="card-value">{{ formatCurrency(summary()!.totalExpense) }}</span>
+      </div>
+
+      <div class="card card--balance" [class.card--negative]="summary()!.netBalance < 0">
+        <div class="card-header">
+          <span class="card-label">Net Balance</span>
+          <div class="card-icon">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/>
+            </svg>
+          </div>
+        </div>
+        <span class="card-value">{{ formatCurrency(summary()!.netBalance) }}</span>
+      </div>
+    </div>
+
+    <!-- This Week Panel -->
+    <div class="panel panel--week">
+      <div class="panel-header">
+        <h2 class="panel-title">This Week</h2>
+        @if (summary()!.weeklyIncome === 0 && summary()!.weeklyExpense === 0) {
+          <span class="panel-badge">No activity</span>
+        }
+      </div>
+      <div class="week-stats">
+        <div class="week-stat-item">
+          <span class="week-stat-value week-stat-value--income">{{ formatCurrency(summary()!.weeklyIncome) }}</span>
+          <div class="week-stat-meta">
+            <span class="week-dot week-dot--income"></span>
+            <span class="week-stat-label">Income this week</span>
+          </div>
+        </div>
+        <div class="week-stat-item week-stat-item--right">
+          <span class="week-stat-value week-stat-value--expense">{{ formatCurrency(summary()!.weeklyExpense) }}</span>
+          <div class="week-stat-meta week-stat-meta--right">
+            <span class="week-dot week-dot--expense"></span>
+            <span class="week-stat-label">Expenses this week</span>
+          </div>
+        </div>
+      </div>
+      <div class="week-compare-bar">
+        <div class="week-compare-income"
+          [style.width]="getWeeklyBarWidth(summary()!.weeklyIncome, summary()!.weeklyIncome + summary()!.weeklyExpense)">
+        </div>
+        <div class="week-compare-expense"
+          [style.width]="getWeeklyBarWidth(summary()!.weeklyExpense, summary()!.weeklyIncome + summary()!.weeklyExpense)">
+        </div>
+      </div>
+    </div>
+
+    <!-- Category Breakdown — full width -->
+    <div class="panel panel--breakdown">
+      <div class="chart-header">
+        <h2 class="panel-title">Category Breakdown</h2>
+        <div class="chart-tabs">
+          <button class="chart-tab"
+            [class.chart-tab--active]="activeChartTab() === 'expenses'"
+            (click)="switchTab('expenses')">
+            Expenses
+          </button>
+          <button class="chart-tab"
+            [class.chart-tab--active]="activeChartTab() === 'incomes'"
+            (click)="switchTab('incomes')">
+            Incomes
+          </button>
+        </div>
+      </div>
+
+      @if (activeChartData().length) {
+        <div class="breakdown-layout">
+          <div class="breakdown-chart-col">
+            <div class="pie-canvas-wrap">
+              <canvas #donutChart></canvas>
+            </div>
+            <div class="chart-total">
+              <span class="chart-total-label">Total</span>
+              <span class="chart-total-value">{{ formatCurrency(getChartTotal()) }}</span>
+            </div>
+          </div>
+          <div class="breakdown-legend-col">
+            @for (item of activeChartData(); track item.categoryName; let i = $index) {
+              <div class="legend-card">
+                <div class="legend-card-swatch" [style.background]="chartColors()[i]"></div>
+                <div class="legend-card-body">
+                  <div class="legend-card-header">
+                    <span class="legend-card-name">{{ item.categoryName }}</span>
+                    <span class="legend-card-pct" [style.color]="chartColors()[i]">{{ item.percentage.toFixed(1) }}%</span>
+                  </div>
+                  <span class="legend-card-amount">{{ formatCurrency(item.totalAmount) }}</span>
+                  <div class="legend-card-bar">
+                    <div class="legend-card-bar-fill"
+                      [style.width]="item.percentage + '%'"
+                      [style.background]="chartColors()[i]">
+                    </div>
+                  </div>
+                </div>
+              </div>
+            }
+          </div>
+        </div>
+      } @else {
+        <div class="empty-state">
+          <div class="empty-icon-wrap">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+            </svg>
+          </div>
+          <p>No {{ activeChartTab() }} data yet</p>
+        </div>
+      }
+    </div>
+
+    <!-- Insights — full width -->
+    <div class="panel panel--insights">
+      <h2 class="panel-title">Insights</h2>
+      @if (summary()!.insights?.length) {
+        <div class="insights-list">
+          @for (insight of summary()!.insights; track insight) {
+            <div class="insight-card"
+              [class.insight-card--warning]="getInsightIcon(insight) === '⚠️'"
+              [class.insight-card--success]="getInsightIcon(insight) === '✅'">
+              <div class="insight-icon-wrap">
+                @if (getInsightIcon(insight) === '⚠️') {
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+                    <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
+                  </svg>
+                } @else if (getInsightIcon(insight) === '✅') {
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+                    <polyline points="22 4 12 14.01 9 11.01"/>
+                  </svg>
+                } @else {
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+                  </svg>
+                }
+              </div>
+              <p class="insight-text">{{ insight }}</p>
+            </div>
+          }
+        </div>
+      } @else {
+        <div class="empty-state">
+          <div class="empty-icon-wrap">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+            </svg>
+          </div>
+          <p>Add more transactions to unlock insights</p>
+        </div>
+      }
+    </div>
+
+    <!-- Recent Transactions -->
+    <div class="panel">
+      <div class="panel-header">
+        <h2 class="panel-title">Recent Transactions</h2>
+        <a routerLink="/expenses" class="view-all">View all →</a>
+      </div>
+
+      @if (summary()!.recentExpenses?.length) {
+        <div class="transactions-list">
+          @for (expense of summary()!.recentExpenses; track expense.id) {
+            <div class="transaction-item">
+              <div class="transaction-left">
+                <div class="transaction-avatar"
+                  [style.background]="getCategoryColor(expense.categoryId) + '1a'"
+                  [style.color]="getCategoryColor(expense.categoryId)">
+                  {{ getCategoryName(expense.categoryId).charAt(0).toUpperCase() }}
+                </div>
+                <div class="transaction-info">
+                  <span class="transaction-desc">{{ expense.description || 'No description' }}</span>
+                  <span class="transaction-meta">{{ getCategoryName(expense.categoryId) }} · {{ formatDate(expense.createdDate) }}</span>
+                </div>
+              </div>
+              <span class="transaction-amount"
+                [class.transaction-amount--income]="isIncomeTransaction(expense.categoryId)">
+                {{ isIncomeTransaction(expense.categoryId) ? '+' : '-' }}{{ formatCurrency(expense.amount) }}
+              </span>
+            </div>
+          }
+        </div>
+      } @else {
+        <div class="empty-state empty-state--wide">
+          <div class="empty-icon-wrap">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+              <polyline points="14 2 14 8 20 8"/>
+              <line x1="16" y1="13" x2="8" y2="13"/>
+              <line x1="16" y1="17" x2="8" y2="17"/>
+            </svg>
+          </div>
+          <p>No transactions yet. <a routerLink="/expenses">Start by adding one!</a></p>
+        </div>
+      }
+    </div>
+  }
+
+  @if (!loading() && !summary()) {
+    <div class="empty-page">
+      <div class="empty-icon-wrap empty-icon-wrap--lg">
+        <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+        </svg>
+      </div>
+      <h2>No data available</h2>
+      <p>Add some transactions to see your dashboard.</p>
+      <a routerLink="/expenses" class="btn-primary">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+        </svg>
+        Get Started
+      </a>
+    </div>
+  }
+</div>

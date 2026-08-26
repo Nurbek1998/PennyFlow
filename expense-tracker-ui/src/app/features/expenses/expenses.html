@@ -1,0 +1,268 @@
+<div class="expenses-page">
+  <!-- Header -->
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">Transactions</h1>
+      <p class="page-subtitle">Track your income and spending</p>
+    </div>
+    <button class="btn-primary" [class.btn-primary--income]="activeTab() === 'income'" (click)="openModal()">
+      <span>+</span>
+      {{ activeTab() === 'income' ? 'Add Income' : 'Add Expense' }}
+    </button>
+  </div>
+
+  @if (loadError()) {
+    <div class="page-alert page-alert--error">{{ loadError() }}</div>
+  }
+
+  <!-- Tab Bar -->
+  <div class="tab-bar">
+    <button class="tab" [class.tab--active]="activeTab() === 'expense'" (click)="setTab('expense')">
+      <span class="tab-dot tab-dot--expense"></span>
+      Expenses
+    </button>
+    <button class="tab" [class.tab--active]="activeTab() === 'income'" (click)="setTab('income')">
+      <span class="tab-dot tab-dot--income"></span>
+      Income
+    </button>
+  </div>
+
+  <!-- Loading -->
+  @if (loading()) {
+    <div class="table-skeleton">
+      @for (i of [1,2,3,4,5]; track i) {
+        <div class="skeleton-row"></div>
+      }
+    </div>
+  }
+
+  <!-- Table -->
+  @if (!loading()) {
+    @if (filteredExpenses().length) {
+      <div class="table-card">
+        <table class="expense-table">
+          <thead>
+            <tr>
+              <th>Description</th>
+              <th>Category</th>
+              <th>Date</th>
+              <th>Amount</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (expense of filteredExpenses(); track expense.id) {
+              <tr class="expense-row">
+                <td>
+                  <div class="desc-cell">
+                    <div class="desc-avatar"
+                      [style.background]="(getCategoryById(expense.categoryId)?.color ?? '#6366f1') + '1a'"
+                      [style.color]="getCategoryById(expense.categoryId)?.color ?? '#6366f1'">
+                      {{ (getCategoryById(expense.categoryId)?.name ?? 'U').charAt(0).toUpperCase() }}
+                    </div>
+                    <span class="desc-text">{{ expense.description || '—' }}</span>
+                  </div>
+                </td>
+                <td>
+                  @if (getCategoryById(expense.categoryId)) {
+                    <span class="badge" [style.background]="getCategoryById(expense.categoryId)!.color + '20'"
+                          [style.color]="getCategoryById(expense.categoryId)!.color">
+                      {{ getCategoryById(expense.categoryId)!.name }}
+                    </span>
+                  } @else {
+                    <span class="badge badge--unknown">Unknown</span>
+                  }
+                </td>
+                <td class="date-cell">{{ formatDate(expense.createdDate) }}</td>
+                <td class="amount-cell" [class.amount-cell--income]="isIncome(expense.categoryId)">
+                  {{ isIncome(expense.categoryId) ? '+' : '-' }}{{ formatCurrency(expense.amount) }}
+                </td>
+                <td class="action-cell">
+                  @if (deleteConfirmId() === expense.id) {
+                    <div class="confirm-row">
+                      <span class="confirm-text">Delete?</span>
+                      <button class="btn-danger-sm" (click)="deleteExpense(expense.id)">Yes</button>
+                      <button class="btn-ghost-sm" (click)="cancelDelete()">No</button>
+                    </div>
+                  } @else {
+                    <button class="btn-delete" (click)="confirmDelete(expense.id)" title="Delete">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <polyline points="3,6 5,6 21,6"></polyline>
+                        <path d="M19,6l-1,14H6L5,6"></path>
+                        <path d="M10,11v6M14,11v6"></path>
+                        <path d="M9,6V4h6v2"></path>
+                      </svg>
+                    </button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else {
+      <div class="empty-page">
+        <div class="empty-icon">{{ activeTab() === 'income' ? '💰' : '🧾' }}</div>
+        <h2>No {{ activeTab() === 'income' ? 'income' : 'expenses' }} yet</h2>
+        <p>{{ activeTab() === 'income' ? 'Add your salary or other income sources.' : 'Start by adding an expense to track your spending.' }}</p>
+        <button class="btn-primary" [class.btn-primary--income]="activeTab() === 'income'" (click)="openModal()">
+          + {{ activeTab() === 'income' ? 'Add Income' : 'Add Expense' }}
+        </button>
+      </div>
+    }
+  }
+</div>
+
+<!-- Add Transaction Modal -->
+@if (modalOpen()) {
+  <div class="modal-overlay" (click)="closeModal()">
+    <div class="modal" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <div class="modal-title-row">
+          <div class="modal-type-badge" [class.modal-type-badge--income]="activeTab() === 'income'">
+            {{ activeTab() === 'income' ? '↑' : '↓' }}
+          </div>
+          <h2 class="modal-title">{{ activeTab() === 'income' ? 'New Income' : 'New Expense' }}</h2>
+        </div>
+        <button class="modal-close" (click)="closeModal()">✕</button>
+      </div>
+
+      @if (submitError()) {
+        <div class="modal-alert">{{ submitError() }}</div>
+      }
+
+      <form [formGroup]="form" (ngSubmit)="submitExpense()" class="modal-form">
+
+        <!-- Amount -->
+        <div class="form-group">
+          <label class="form-label">Amount</label>
+          <div class="input-wrapper">
+            <span class="input-prefix">$</span>
+            <input
+              type="number"
+              class="form-input form-input--prefixed"
+              formControlName="amount"
+              placeholder="0.00"
+              step="0.01"
+              min="0.01"
+            />
+          </div>
+          @if (form.get('amount')?.invalid && form.get('amount')?.touched) {
+            <span class="form-error">Enter a valid amount greater than $0</span>
+          }
+        </div>
+
+        <!-- Description -->
+        <div class="form-group">
+          <label class="form-label">
+            Description
+            <span class="form-label-optional">optional</span>
+          </label>
+          <div class="desc-chips">
+            @for (chip of descriptionChips(); track chip) {
+              <button
+                type="button"
+                class="chip"
+                [class.chip--active]="activeDescChip() === chip"
+                (click)="selectDescChip(chip)">
+                {{ chip }}
+              </button>
+            }
+          </div>
+          <input
+            type="text"
+            class="form-input"
+            formControlName="description"
+            placeholder="or type custom description..."
+            (input)="onDescriptionInput()"
+          />
+        </div>
+
+        <!-- Category -->
+        <div class="form-group">
+          <div class="form-label-row">
+            <label class="form-label">Category</label>
+            <button type="button" class="link-btn" (click)="toggleNewCatForm()">
+              {{ showNewCatForm() ? '✕ Cancel' : '+ New category' }}
+            </button>
+          </div>
+
+          @if (!showNewCatForm()) {
+            <select class="form-input form-select" formControlName="categoryId">
+              <option value="" disabled>Select a category</option>
+              @for (cat of filteredCategories(); track cat.id) {
+                <option [value]="cat.id">{{ cat.name }}</option>
+              }
+            </select>
+            @if (form.get('categoryId')?.invalid && form.get('categoryId')?.touched) {
+              <span class="form-error">Please select a category</span>
+            }
+            @if (filteredCategories().length === 0) {
+              <span class="form-hint">No {{ activeTab() }} categories yet — create one with "+ New category" above.</span>
+            }
+          } @else {
+            <!-- Inline new category form -->
+            <div class="new-cat-form">
+              <div class="desc-chips">
+                @for (chip of categoryNameChips(); track chip) {
+                  <button
+                    type="button"
+                    class="chip"
+                    [class.chip--active]="activeCatChip() === chip"
+                    (click)="selectCategoryChip(chip)">
+                    {{ chip }}
+                  </button>
+                }
+              </div>
+              <input
+                class="form-input"
+                [formControl]="newCatName"
+                placeholder="or type custom name..."
+                (input)="onCategoryNameInput()"
+              />
+              @if (newCatName.invalid && newCatName.touched) {
+                <span class="form-error">Name is required</span>
+              }
+              <div class="color-row">
+                <span class="color-label">Color</span>
+                <div class="color-swatches">
+                  @for (color of presetColors; track color) {
+                    <button
+                      type="button"
+                      class="swatch"
+                      [class.swatch--active]="selectedColor() === color"
+                      [style.background]="color"
+                      (click)="selectedColor.set(color)">
+                    </button>
+                  }
+                </div>
+              </div>
+              @if (categoryError()) {
+                <span class="form-error">{{ categoryError() }}</span>
+              }
+              <button
+                type="button"
+                class="btn-create-cat"
+                [class.btn-create-cat--income]="activeTab() === 'income'"
+                [disabled]="categoryCreating()"
+                (click)="submitNewCategory()">
+                {{ categoryCreating() ? 'Creating...' : 'Create & Select' }}
+              </button>
+            </div>
+          }
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" class="btn-ghost" (click)="closeModal()">Cancel</button>
+          <button
+            type="submit"
+            class="btn-primary"
+            [class.btn-primary--income]="activeTab() === 'income'"
+            [disabled]="submitting()">
+            @if (submitting()) { Saving... } @else { {{ activeTab() === 'income' ? 'Add Income' : 'Add Expense' }} }
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}

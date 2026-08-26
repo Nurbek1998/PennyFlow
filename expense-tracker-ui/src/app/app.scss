@@ -1,0 +1,6 @@
+.main-content {
+  margin-left: var(--sidebar-width);
+  min-height: 100vh;
+  background: var(--bg-base);
+  transition: background-color 0.25s ease;
+}
